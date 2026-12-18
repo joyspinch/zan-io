@@ -238,7 +238,7 @@ public class ZipWriter : IDisposable {
             this.fs = null;
         }
         if (this.path != null && this.path.Length > 0) {
-            try { File.Delete(this.path); } catch (Exception _e) {}
+            try { File.Delete(this.path); } catch (Exception _e) { /* best-effort: ignore temp/backup cleanup failure */ }
         }
     }
 
