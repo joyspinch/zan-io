@@ -1,0 +1,106 @@
+{
+  "bzip2_decompress": {
+    "arc": true,
+    "out": "tests/conformance/bzip2_decompress.out",
+    "src": "tests/conformance/bzip2_decompress.zan"
+  },
+  "compression_archive_lifecycle": {
+    "arc": true,
+    "out": "tests/conformance/compression_archive_lifecycle.out",
+    "src": "tests/conformance/compression_archive_lifecycle.zan"
+  },
+  "content_coding_budget": {
+    "arc": true,
+    "out": "tests/conformance/content_coding_budget.out",
+    "src": "tests/conformance/content_coding_budget.zan"
+  },
+  "dir_watcher": {
+    "arc": true,
+    "out": "tests/conformance/dir_watcher.out",
+    "src": "tests/conformance/dir_watcher.zan"
+  },
+  "fileinfoex_mmap": {
+    "arc": true,
+    "out": "tests/conformance/fileinfoex_mmap.out",
+    "src": "tests/conformance/fileinfoex_mmap.zan"
+  },
+  "io_extended_hardening": {
+    "arc": true,
+    "out": "tests/conformance/io_extended_hardening.out",
+    "src": "tests/conformance/io_extended_hardening.zan"
+  },
+  "known_folders": {
+    "arc": true,
+    "out": "tests/conformance/known_folders.out",
+    "src": "tests/conformance/known_folders.zan"
+  },
+  "known_folders_portable": {
+    "arc": true,
+    "out": "tests/conformance/known_folders_portable.out",
+    "src": "tests/conformance/known_folders_portable.zan"
+  },
+  "lz4_roundtrip": {
+    "arc": true,
+    "out": "tests/conformance/lz4_roundtrip.out",
+    "src": "tests/conformance/lz4_roundtrip.zan"
+  },
+  "mmap_owner": {
+    "arc": true,
+    "out": "tests/conformance/mmap_owner.out",
+    "src": "tests/conformance/mmap_owner.zan"
+  },
+  "shortcut_roundtrip": {
+    "arc": true,
+    "out": "tests/conformance/shortcut_roundtrip.out",
+    "src": "tests/conformance/shortcut_roundtrip.zan"
+  },
+  "tar_bounds": {
+    "arc": true,
+    "out": "tests/conformance/tar_bounds.out",
+    "src": "tests/conformance/tar_bounds.zan"
+  },
+  "tar_extract": {
+    "arc": true,
+    "out": "tests/conformance/tar_extract.out",
+    "src": "tests/conformance/tar_extract.zan"
+  },
+  "tar_mtime": {
+    "arc": true,
+    "out": "tests/conformance/tar_mtime.out",
+    "src": "tests/conformance/tar_mtime.zan"
+  },
+  "win_compression_smoke": {
+    "arc": true,
+    "out": "tests/conformance/win_compression_smoke.out",
+    "src": "tests/conformance/win_compression_smoke.zan"
+  },
+  "zip_crc32_checked": {
+    "arc": true,
+    "flags": [
+      "--checked",
+      "--strict-runtime"
+    ],
+    "out": "tests/conformance/zip_crc32_checked.out",
+    "src": "tests/conformance/zip_crc32_checked.zan"
+  },
+  "zip_deflate_bounds": {
+    "arc": true,
+    "out": "tests/conformance/zip_deflate_bounds.out",
+    "src": "tests/conformance/zip_deflate_bounds.zan"
+  },
+  "zip_eocd_comment": {
+    "arc": true,
+    "out": "tests/conformance/zip_eocd_comment.out",
+    "src": "tests/conformance/zip_eocd_comment.zan"
+  },
+  "zip_streaming_data_descriptor": {
+    "arc": true,
+    "out": "tests/conformance/zip_streaming_data_descriptor.out",
+    "src": "tests/conformance/zip_streaming_data_descriptor.zan"
+  },
+  "zstd_decode": {
+    "arc": true,
+    "out": "tests/conformance/zstd_decode.out",
+    "src": "tests/conformance/zstd_decode.zan"
+  }
+}
