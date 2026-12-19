@@ -21,7 +21,7 @@ internal class ZipReadState {
         // 只有空缓冲或不足 65550 字节时才补充。192 KiB 缓冲的源和目标不相交。
         int drop = pos > 8 ? pos - 8 : 0;
         if (drop > 0) {
-            NativeMemory.Copy((nint)buf, (nint)buf + drop, end - drop);
+            Buffer.BlockCopy(buf, drop, buf, 0, end - drop);
             this.discarded = this.discarded + drop;
             end = end - drop;
             pos = pos - drop;
@@ -45,7 +45,7 @@ internal class ZipReadState {
     internal bool Drain(byte[] buf, ref int used, ref int limit) {
         int count = used - 32768;
         if (!this.Emit(buf, count)) { return false; }
-        NativeMemory.Copy((nint)buf, (nint)buf + count, 32768);
+        Buffer.BlockCopy(buf, count, buf, 0, 32768);
         used = 32768;
         limit = limit - count;
         return true;
@@ -106,7 +106,7 @@ public class ZipFileReader {
         byte[] data = new byte[e.uncompressedSize];
         int pos = 0;
         this.StreamEntry(name, limit, (byte[] buf, int count) => {
-            NativeMemory.Copy((nint)data + pos, (nint)buf, count);
+            Buffer.BlockCopy(buf, 0, data, pos, count);
             pos = pos + count;
             return true;
         });

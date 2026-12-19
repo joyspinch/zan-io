@@ -368,7 +368,7 @@ public class Deflate {
                 if (nextStored == null) { return null; }
                 out2 = nextStored;
                 if (n > 0) {
-                    NativeMemory.Copy((nint)out2 + outLen, (nint)src + pos, n);
+                    Buffer.BlockCopy(src, pos, out2, outLen, n);
                 }
                 outLen = outLen + n;
                 pos = pos + n;
@@ -507,9 +507,9 @@ public class Deflate {
                             out2 = nextMatch;
                         }
                         if (dist >= length) {
-                            NativeMemory.Copy((nint)out2 + outLen, (nint)out2 + (outLen - dist), length);
+                            Buffer.BlockCopy(out2, outLen - dist, out2, outLen, length);
                         } else if (dist == 1) {
-                            NativeMemory.Fill((nint)out2 + outLen, out2[outLen - 1] & 255, length);
+                            Buffer.Fill(out2, outLen, length, out2[outLen - 1]);
                         } else {
                             int srcOff = outLen - dist;
                             for (int m = 0; m < length; m = m + 1) {
@@ -631,7 +631,7 @@ public class Deflate {
         if (cap > maxOut) { cap = maxOut; }
         byte[] bigger = new byte[cap];
         if (used > 0) {
-            NativeMemory.Copy((nint)bigger, (nint)buf, used);
+            Buffer.BlockCopy(buf, 0, bigger, 0, used);
         }
         return bigger;
     }
@@ -672,7 +672,7 @@ public class Deflate {
             out2[outPos + 2] = (byte)((chunk >> 8) & 255);
             out2[outPos + 3] = (byte)((~chunk) & 255);
             out2[outPos + 4] = (byte)((~chunk >> 8) & 255);
-            NativeMemory.Copy((nint)out2 + outPos + 5, (nint)src + srcPos, chunk);
+            Buffer.BlockCopy(src, srcPos, out2, outPos + 5, chunk);
             srcPos = srcPos + chunk;
             outPos = outPos + 5 + chunk;
             remain = remain - chunk;
@@ -931,7 +931,7 @@ public class Deflate {
     public static byte[] Trim(byte[] buf, int len) {
         byte[] out2 = new byte[len];
         if (len > 0) {
-            NativeMemory.Copy((nint)out2, (nint)buf, len);
+            Buffer.BlockCopy(buf, 0, out2, 0, len);
         }
         return out2;
     }
@@ -948,7 +948,7 @@ public class Deflate {
         out2[1] = (byte)(flevel << 6);  // FLEVEL + FCHECK 位
         out2[1] = (byte)(out2[1] | ((31 - ((out2[0] * 256 + out2[1]) % 31)) % 31));
         if (deflated.Length > 0) {
-            NativeMemory.Copy((nint)out2 + 2, (nint)deflated, deflated.Length);
+            Buffer.BlockCopy(deflated, 0, out2, 2, deflated.Length);
         }
         long s1 = 1;
         long s2 = 0;

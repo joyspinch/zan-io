@@ -106,17 +106,17 @@ public class Zip {
             Zip.WriteU16(out2, ref pos, nameLen);
             Zip.WriteU16(out2, ref pos, 0);  // 额外字段长度
             if (nameLen > 0) {
-                NativeMemory.PutString((nint)out2 + pos, 0, e.name, nameLen);
+                Buffer.CopyString(e.name, 0, out2, pos, nameLen);
                 pos = pos + nameLen;
             }
             if (e.compressedSize > 0 && e.data != null) {
                 if (e.method == Zip.MethodDeflate) {
                     byte[] comp = compressedChunks[i];
                     if (comp != null && comp.Length > 0) {
-                        NativeMemory.Copy((nint)out2 + pos, (nint)comp, comp.Length);
+                        Buffer.BlockCopy(comp, 0, out2, pos, comp.Length);
                     }
                 } else {
-                    NativeMemory.Copy((nint)out2 + pos, (nint)e.data, e.data.Length);
+                    Buffer.BlockCopy(e.data, 0, out2, pos, e.data.Length);
                 }
                 pos = pos + e.compressedSize;
             }
@@ -146,7 +146,7 @@ public class Zip {
             Zip.WriteU32(out2, ref pos, 0);  // 外部属性
             Zip.WriteU32(out2, ref pos, cdOffsets[i]);
             if (nameLen > 0) {
-                NativeMemory.PutString((nint)out2 + pos, 0, e.name, nameLen);
+                Buffer.CopyString(e.name, 0, out2, pos, nameLen);
                 pos = pos + nameLen;
             }
             cdSize = cdSize + 46 + nameLen;
@@ -317,7 +317,7 @@ public class Zip {
             if (csize != usize) { return null; }
             content = new byte[csize];
             if (csize > 0) {
-                NativeMemory.Copy((nint)content, (nint)zip + (int)dataPos, csize);
+                Buffer.BlockCopy(zip, (int)dataPos, content, 0, csize);
             }
         } else {
             return null;

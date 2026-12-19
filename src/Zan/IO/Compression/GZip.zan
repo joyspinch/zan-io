@@ -25,7 +25,7 @@ public class GZip {
         out2[8] = 0;  // XFL
         out2[9] = 3;  // OS = Unix
         if (deflated.Length > 0) {
-            NativeMemory.Copy((nint)out2 + 10, (nint)deflated, deflated.Length);
+            Buffer.BlockCopy(deflated, 0, out2, 10, deflated.Length);
         }
         int crc = Crc32.Compute(data, 0, data.Length, 0);
         int trailer = 10 + deflated.Length;
@@ -113,7 +113,7 @@ public class GZip {
         for (int i = 0; i < parts.Count; i = i + 1) {
             byte[] m = parts[i];
             if (m.Length > 0) {
-                NativeMemory.Copy((nint)all + at, (nint)m, m.Length);
+                Buffer.BlockCopy(m, 0, all, at, m.Length);
                 at = at + m.Length;
             }
         }

@@ -202,7 +202,7 @@ public class ZipWriter : IDisposable {
                 Zip.WriteU32(rec, ref p, 0);  // 外部属性
                 Zip.WriteU32(rec, ref p, this.offsets[i]);
                 if (name.Length > 0) {
-                    NativeMemory.Copy((nint)rec + (nint)p, (nint)name, name.Length);
+                    Buffer.CopyString(name, 0, rec, p, name.Length);
                 }
                 this.WriteRaw(rec, rec.Length);
                 cdSize = cdSize + (long)rec.Length;
@@ -257,7 +257,7 @@ public class ZipWriter : IDisposable {
         this.WriteRaw(hdr, 30);
         if (name.Length > 0) {
             byte[] nb = new byte[name.Length];
-            NativeMemory.Copy((nint)nb, (nint)name, name.Length);
+            Buffer.CopyString(name, 0, nb, 0, name.Length);
             this.WriteRaw(nb, nb.Length);
         }
     }

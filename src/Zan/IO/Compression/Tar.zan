@@ -27,7 +27,7 @@ public class Tar {
             Tar.WriteHeader(out2, pos, e);
             pos = pos + 512;
             if (e.data != null && e.data.Length > 0) {
-                NativeMemory.Copy((nint)out2 + (nint)pos, (nint)e.data, e.data.Length);
+                Buffer.BlockCopy(e.data, 0, out2, pos, e.data.Length);
                 pos = pos + (int)((((long)e.data.Length + 511L) / 512L) * 512L);
             }
         }
@@ -69,7 +69,7 @@ public class Tar {
                 int isz = (int)size;
                 e.data = new byte[isz];
                 if (isz > 0) {
-                    NativeMemory.Copy((nint)e.data, (nint)tar + (nint)(pos + 512), isz);
+                    Buffer.BlockCopy(tar, pos + 512, e.data, 0, isz);
                 }
             } else {
                 e.isDirectory = false;
@@ -107,7 +107,7 @@ public class Tar {
         int size = (e.isDirectory || e.data == null) ? 0 : e.data.Length;
         Tar.WriteOctal(b, off + 124, size, 12);
         Tar.WriteOctal(b, off + 136, e.mtime, 12);
-        NativeMemory.Fill((nint)b + (nint)(off + 148), 32, 8);
+        Buffer.Fill(b, off + 148, 8, (byte)32);
         b[off + 156] = (byte)(e.isDirectory ? 53 : 48);
         b[off + 257] = 117; b[off + 258] = 115; b[off + 259] = 116; b[off + 260] = 97; b[off + 261] = 114;
         b[off + 265] = 48; b[off + 266] = 48;
@@ -152,7 +152,7 @@ public class Tar {
         int n = s.Length;
         if (n > maxLen) { n = maxLen; }
         if (n > 0) {
-            NativeMemory.Copy((nint)b + (nint)off, (nint)s, n);
+            Buffer.CopyString(s, 0, b, off, n);
         }
     }
 
@@ -161,17 +161,17 @@ public class Tar {
         int n = s.Length;
         if (n > maxLen) { n = maxLen; }
         if (n > 0) {
-            NativeMemory.Copy((nint)b + (nint)off, (nint)s, n);
+            Buffer.CopyString(s, 0, b, off, n);
         }
         if (n < maxLen) {
-            NativeMemory.Fill((nint)b + (nint)(off + n), 0, maxLen - n);
+            Buffer.Fill(b, off + n, maxLen - n, (byte)0);
         }
     }
 
     // 读取定长字段中 NUL 之前的字符串（SIMD memchr 查找 NUL）。
     private static string ReadStr(byte[] b, int off, int maxLen) {
         if (maxLen <= 0 || b[off] == 0) { return ""; }
-        int hit = NativeMemory.Find((nint)b, off, 0, maxLen);
+        int hit = Buffer.IndexOf(b, off, maxLen, (byte)0);
         int len = hit < 0 ? maxLen : (hit - off);
         if (len == 0) { return ""; }
         return b.ToStr(off, len);
