@@ -36,7 +36,7 @@ class Prog {
         NativeMemory.Free(buf);
         Wide.Free(wname);
         #else
-        if (Interop.getenv(key) != null) { bad = bad + 1; }
+        if (Environment.GetEnvironmentVariable(key) != "") { bad = bad + 1; }
         #endif
         #if WINDOWS
         string homeToken = "%USERPROFILE%";

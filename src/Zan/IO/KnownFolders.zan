@@ -217,27 +217,11 @@ public class KnownFolders {
     // 对空串指针是设成空串，真正删除必须传 NULL；POSIX
     // 用 unsetenv，两平台行为一致）。
     public static void SetEnv(string name, string val) {
-        #if WINDOWS
-        nint wname = Wide.Of(name);
-        nint fn = Interop.Entry("kernel32.dll", "SetEnvironmentVariableW");
-        if (fn != 0) {
-            SetEnvironmentVariableWFn call = (SetEnvironmentVariableWFn)fn;
-            if (val == "") {
-                call(wname, 0);   // NULL 删除变量
-            } else {
-                nint wvalue = Wide.Of(val);
-                call(wname, wvalue);
-                Wide.Free(wvalue);
-            }
-        }
-        Wide.Free(wname);
-        #else
-        if (val == "") {
-            KnownFolders.PosixUnsetenv(name);
+        if (val == null || val == "") {
+            Environment.SetEnvironmentVariable(name, null);
         } else {
-            KnownFolders.PosixSetenv(name, val, 1);
+            Environment.SetEnvironmentVariable(name, val);
         }
-        #endif
     }
 
     // 从进程环境展开 <c>%NAME%</c>（Windows）或 <c>$NAME</c>
@@ -318,13 +302,5 @@ public class KnownFolders {
         #endif
     }
 
-    #if !WINDOWS
-    // 缺第三个参数时 x86-64 SysV 的 edx 是调用点残留的垃圾值，
-    // overwrite 随机 → 有时覆盖、有时不覆盖，行为不可复现。
-    [DllImport("crt", EntryPoint = "setenv")]
-    private static extern int PosixSetenv(string name, string value, int overwrite);
 
-    [DllImport("crt", EntryPoint = "unsetenv")]
-    private static extern int PosixUnsetenv(string name);
-    #endif
 }

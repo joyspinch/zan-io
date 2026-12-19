@@ -291,6 +291,6 @@ public class Lz4Frame {
 
     static void Copy(byte[] src, int soff, byte[] dst, int doff, int n) {
         if (n <= 0) { return; }
-        NativeMemory.Copy((nint)dst + doff, (nint)src + soff, n);
+        Buffer.BlockCopy(src, soff, dst, doff, n);
     }
 }

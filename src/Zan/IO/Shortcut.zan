@@ -98,26 +98,12 @@ public class Shortcut {
                                               workingDir, iconPath, description);
         }
         if (target == "") { return false; }
-        // 删除已存在的同名路径（含悬空软链接，File.Exists 对悬空链接返回 false）
-        Shortcut.PosixUnlink(lnkPath);
-        // 使用 posix symlink 系统调用原生创建快捷链接
-        return Shortcut.PosixSymlink(target, lnkPath) == 0;
+        return File.CreateSymbolicLink(lnkPath, target);
         #else
         throw new PlatformNotSupportedException(
             "Shortcut creation is only supported on Windows, Linux, and macOS.");
         #endif
     }
-
-    #if LINUX || MACOS
-    [DllImport("crt", EntryPoint = "symlink")]
-    private static extern int PosixSymlink(string target, string linkpath);
-
-    [DllImport("crt", EntryPoint = "unlink")]
-    private static extern int PosixUnlink(string path);
-
-    [DllImport("crt", EntryPoint = "readlink")]
-    private static extern long PosixReadlink(string path, byte[] buf, int size);
-    #endif
 
     #if LINUX || MACOS
     // 拒绝含换行/空字节的 Desktop Entry 字段，防止 .desktop 行注入。
@@ -249,11 +235,9 @@ public class Shortcut {
         Com.Release(shell);
         #elif LINUX || MACOS
         if (!File.Exists(lnkPath)) {
-            byte[] linkBuf = new byte[1024];
-            long n = Shortcut.PosixReadlink(lnkPath, linkBuf, 1024);
-            if (n > 0) {
-                info.target = System.Text.Encoding.UTF8.GetString(linkBuf, 0, (int)n);
-                return info;
+            string sym = File.ReadSymbolicLink(lnkPath);
+            if (sym.Length > 0) {
+                info.target = sym;
             }
             return info;
         }
@@ -269,10 +253,9 @@ public class Shortcut {
             return info;
         }
         // 尝试 readlink 读符号链接
-        byte[] symBuf = new byte[1024];
-        long symLen = Shortcut.PosixReadlink(lnkPath, symBuf, 1024);
-        if (symLen > 0) {
-            info.target = System.Text.Encoding.UTF8.GetString(symBuf, 0, (int)symLen);
+        string symTarget = File.ReadSymbolicLink(lnkPath);
+        if (symTarget.Length > 0) {
+            info.target = symTarget;
             return info;
         }
         // 尝试按 Desktop Entry 格式读取

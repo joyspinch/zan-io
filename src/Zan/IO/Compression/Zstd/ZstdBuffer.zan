@@ -1,3 +1,5 @@
+using System;
+
 namespace Zan.IO.Compression.Zstd;
 
 // 可增长的输出缓冲。
@@ -64,7 +66,7 @@ public class ZstdBuffer {
     // 字节拷贝（源与目标不重叠）。
     public static void Copy(byte[] src, int srcOff, byte[] dst, int dstOff, int n) {
         if (n <= 0) { return; }
-        NativeMemory.Copy((nint)dst + dstOff, (nint)src + srcOff, n);
+        Buffer.BlockCopy(src, srcOff, dst, dstOff, n);
     }
 
     // 在缓冲内部拷贝（源与目标不重叠）。
@@ -95,7 +97,7 @@ public class ZstdBuffer {
     public void PutRepeat(byte b, int n) {
         if (n <= 0) { return; }
         this.Ensure(n);
-        NativeMemory.Fill((nint)this.buf + this.len, b & 255, n);
+        Buffer.Fill(this.buf, this.len, n, b);
         this.len = this.len + n;
     }
 

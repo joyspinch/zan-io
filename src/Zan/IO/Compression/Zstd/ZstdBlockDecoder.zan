@@ -1,3 +1,5 @@
+using System;
+
 namespace Zan.IO.Compression.Zstd;
 
 // zstd 帧内块解码上下文（跨块延续最近三偏移、Huffman 表与 FSE 序列表，新帧重置）。
@@ -139,7 +141,7 @@ public class ZstdBlockDecoder {
                 throw new ZstdException(ZstdError.Truncated, "zstd: RLE literals truncated");
             }
             if (regen > 0) {
-                NativeMemory.Fill((nint)this.literals, data[start + lh] & 255, regen);
+                Buffer.Fill(this.literals, 0, regen, data[start + lh]);
             }
             return lh + 1;
         }
@@ -597,7 +599,7 @@ public class ZstdBlockDecoder {
                         raw[dst + k] = lits[lp + k];
                     }
                 } else {
-                    NativeMemory.Copy((nint)raw + dst, (nint)lits + lp, litLen);
+                    Buffer.BlockCopy(lits, lp, raw, dst, litLen);
                 }
                 dst = dst + litLen;
                 lp = lp + litLen;
@@ -611,17 +613,16 @@ public class ZstdBlockDecoder {
                     raw[dst + k] = raw[srcPos + k];
                 }
             } else if (offset >= matchLen) {
-                NativeMemory.Copy((nint)raw + dst, (nint)raw + srcPos, matchLen);
+                Buffer.BlockCopy(raw, srcPos, raw, dst, matchLen);
             } else if (offset == 1) {
-                NativeMemory.Fill((nint)raw + dst, raw[srcPos] & 255, matchLen);
+                Buffer.Fill(raw, dst, matchLen, raw[srcPos]);
             } else {
-                nint p = (nint)raw;
-                NativeMemory.Copy(p + dst, p + srcPos, offset);
+                Buffer.BlockCopy(raw, srcPos, raw, dst, offset);
                 int done = offset;
                 while (done < matchLen) {
                     int step = matchLen - done;
                     if (step > done) { step = done; }
-                    NativeMemory.Copy(p + dst + done, p + dst, step);
+                    Buffer.BlockCopy(raw, dst, raw, dst + done, step);
                     done = done + step;
                 }
             }
@@ -643,7 +644,7 @@ public class ZstdBlockDecoder {
         this.CopyLiterals(remLit);
     }
 
-    // 从字面量缓冲复制 n 字节到输出（短片段内联拷贝，长片段走 NativeMemory.Copy）。
+    // 从字面量缓冲复制 n 字节到输出（短片段内联拷贝，长片段走 Buffer.BlockCopy）。
     void CopyLiterals(int n) {
         if (n < 0 || this.litPos + n > this.litLen) {
             throw new ZstdException(ZstdError.BadSequences, "zstd: literals exhausted");
@@ -659,14 +660,14 @@ public class ZstdBlockDecoder {
                     raw[dst + k] = lits[lp + k];
                 }
             } else {
-                NativeMemory.Copy((nint)raw + dst, (nint)lits + lp, n);
+                Buffer.BlockCopy(lits, lp, raw, dst, n);
             }
             this.sink.Advance(n);
             this.litPos = lp + n;
         }
     }
 
-    // 从输出里复制 matchLen 字节（源在 offset 之前，短匹配内联，长匹配走 NativeMemory.Copy/Fill/倍增）。
+    // 从输出里复制 matchLen 字节（源在 offset 之前，短匹配内联，长匹配走 Buffer.BlockCopy/Fill/倍增）。
     void CopyMatch(int offset, int matchLen) {
         int dst = this.sink.Length();
         int src = dst - offset;
@@ -680,17 +681,16 @@ public class ZstdBlockDecoder {
                 raw[dst + k] = raw[src + k];
             }
         } else if (offset >= matchLen) {
-            NativeMemory.Copy((nint)raw + dst, (nint)raw + src, matchLen);
+            Buffer.BlockCopy(raw, src, raw, dst, matchLen);
         } else if (offset == 1) {
-            NativeMemory.Fill((nint)raw + dst, raw[src] & 255, matchLen);
+            Buffer.Fill(raw, dst, matchLen, raw[src]);
         } else {
-            nint p = (nint)raw;
-            NativeMemory.Copy(p + dst, p + src, offset);
+            Buffer.BlockCopy(raw, src, raw, dst, offset);
             int done = offset;
             while (done < matchLen) {
                 int step = matchLen - done;
                 if (step > done) { step = done; }
-                NativeMemory.Copy(p + dst + done, p + dst, step);
+                Buffer.BlockCopy(raw, dst, raw, dst + done, step);
                 done = done + step;
             }
         }

@@ -16,54 +16,52 @@ public class IniFile {
         return c == 32 || (c >= 9 && c <= 13);
     }
 
-    // 将给定文本解析为内存中的 INI（零 SplitLines / 零逐行临时串，memchr 按行直扫）。
+    // 将给定文本解析为内存中的 INI（零 SplitLines / 零逐行临时串，Buffer.IndexOf 按行直扫）。
     public static IniFile Parse(string text) {
         IniFile ini = new IniFile();
         if (text == null || text.Length == 0) { return ini; }
         IniSection cur = null;
         int len = text.Length;
-        nint tPtr = (nint)text;
-        Span<byte> tbuf = new Span<byte>(tPtr, len);
         int pos = 0;
         // 剥离可选 UTF-8 BOM (EF BB BF)，防止首节名或键名被污染。
-        if (len >= 3 && (tbuf[0] & 255) == 0xEF && (tbuf[1] & 255) == 0xBB && (tbuf[2] & 255) == 0xBF) {
+        if (len >= 3 && (text[0] & 255) == 0xEF && (text[1] & 255) == 0xBB && (text[2] & 255) == 0xBF) {
             pos = 3;
         }
         while (pos < len) {
-            int nl = NativeMemory.Find(tPtr, pos, 10, len - pos);
+            int nl = Buffer.IndexOf(text, pos, len - pos, (byte)10);
             int lineEnd = nl < 0 ? len : nl;
             int s = pos;
             int e = lineEnd;
             pos = nl < 0 ? len : nl + 1;
-            while (s < e && IniFile.IsTrimWs(tbuf[s] & 255)) { s = s + 1; }
-            while (e > s && IniFile.IsTrimWs(tbuf[e - 1] & 255)) { e = e - 1; }
+            while (s < e && IniFile.IsTrimWs(text[s] & 255)) { s = s + 1; }
+            while (e > s && IniFile.IsTrimWs(text[e - 1] & 255)) { e = e - 1; }
             if (s >= e) { continue; }
-            int head = tbuf[s] & 255;
+            int head = text[s] & 255;
             if (head == 59 || head == 35) {
                 // 注释 (';' or '#')
             } else if (head == 91) {  // '['
-                int close = NativeMemory.Find(tPtr, s + 1, 93, e - (s + 1));
+                int close = Buffer.IndexOf(text, s + 1, e - (s + 1), (byte)93);
                 if (close > s + 1) {
                     int ns = s + 1;
                     int ne = close;
-                    while (ns < ne && IniFile.IsTrimWs(tbuf[ns] & 255)) { ns = ns + 1; }
-                    while (ne > ns && IniFile.IsTrimWs(tbuf[ne - 1] & 255)) { ne = ne - 1; }
+                    while (ns < ne && IniFile.IsTrimWs(text[ns] & 255)) { ns = ns + 1; }
+                    while (ne > ns && IniFile.IsTrimWs(text[ne - 1] & 255)) { ne = ne - 1; }
                     cur = new IniSection();
-                    cur.name = ns < ne ? NativeMemory.GetString(tPtr, ns, ne - ns) : "";
+                    cur.name = ns < ne ? text.Substring(ns, ne - ns) : "";
                     ini.sections.Add(cur);
                 }
             } else {
-                int eq = NativeMemory.Find(tPtr, s, 61, e - s);
+                int eq = Buffer.IndexOf(text, s, e - s, (byte)61);
                 if (eq > s) {
                     int ks = s;
                     int ke = eq;
-                    while (ke > ks && IniFile.IsTrimWs(tbuf[ke - 1] & 255)) { ke = ke - 1; }
+                    while (ke > ks && IniFile.IsTrimWs(text[ke - 1] & 255)) { ke = ke - 1; }
                     int vs = eq + 1;
                     int ve = e;
-                    while (vs < ve && IniFile.IsTrimWs(tbuf[vs] & 255)) { vs = vs + 1; }
+                    while (vs < ve && IniFile.IsTrimWs(text[vs] & 255)) { vs = vs + 1; }
                     IniEntry entry = new IniEntry();
-                    entry.key = ks < ke ? NativeMemory.GetString(tPtr, ks, ke - ks) : "";
-                    entry.text = vs < ve ? NativeMemory.GetString(tPtr, vs, ve - vs) : "";
+                    entry.key = ks < ke ? text.Substring(ks, ke - ks) : "";
+                    entry.text = vs < ve ? text.Substring(vs, ve - vs) : "";
                     if (cur == null) {
                         cur = new IniSection();
                         cur.name = "";

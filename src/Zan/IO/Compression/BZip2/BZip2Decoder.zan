@@ -226,7 +226,7 @@ public class BZip2Decoder {
             if (w != this.outPos) { this.failed = true; }
         } else {
             byte[] chunk = new byte[this.outPos];
-            NativeMemory.Copy((nint)chunk, (nint)this.outBuf, this.outPos);
+            Buffer.BlockCopy(this.outBuf, 0, chunk, 0, this.outPos);
             this.memOut.Add(chunk);
         }
         this.outPos = 0;
@@ -261,7 +261,7 @@ public class BZip2Decoder {
         for (int i = 0; i < this.memOut.Count; i = i + 1) {
             byte[] c = this.memOut[i];
             if (c.Length > 0) {
-                NativeMemory.Copy((nint)all + (nint)pos, (nint)c, c.Length);
+                Buffer.BlockCopy(c, 0, all, pos, c.Length);
                 pos = pos + c.Length;
             }
         }
@@ -677,7 +677,7 @@ public class BZip2Decoder {
                 }
                 byte tmp = mtfArr[j];
                 if (j >= 16) {
-                    NativeMemory.Copy((nint)mtfArr + 1, (nint)mtfArr, j);
+                    Buffer.BlockCopy(mtfArr, 0, mtfArr, 1, j);
                 } else {
                     while (j > 0) {
                         mtfArr[j] = mtfArr[j - 1];
@@ -729,7 +729,7 @@ public class BZip2Decoder {
         }
         int[] nxt = new int[ncap];
         if (used > 0) {
-            NativeMemory.Copy((nint)nxt, (nint)cur, used * 4);
+            Buffer.BlockCopy(cur, 0, nxt, 0, used);
         }
         this.tt = nxt;
         return nxt;
@@ -772,7 +772,7 @@ public class BZip2Decoder {
             permArr[pbase + wp] = i;
             writePos[l] = wp + 1;
         }
-        NativeMemory.Fill((nint)this.fastLut + fbase * 4, 0, FastSize * 4);
+        Buffer.FillBytes(this.fastLut, fbase, FastSize, (byte)0);
         int vec = 0;
         int pp2 = 0;
         int[] lut = this.fastLut;

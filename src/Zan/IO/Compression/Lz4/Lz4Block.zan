@@ -37,8 +37,6 @@ public class Lz4Block {
         if (prefixLen > dstOffset) { prefixLen = dstOffset; }
         if (len == 0) { return 0; }
         if (maxOut == 0) { return -1; }
-        nint outPtr = (nint)dst + dstOffset;
-        nint srcPtr = (nint)src;
         int ip = offset;
         int end = offset + len;
         int op = 0;
@@ -64,7 +62,7 @@ public class Lz4Block {
                         dst[dOff + k] = src[ip + k];
                     }
                 } else {
-                    NativeMemory.Copy(outPtr + op, srcPtr + ip, litLen);
+                    Buffer.BlockCopy(src, ip, dst, dstOffset + op, litLen);
                 }
                 op = op + litLen;
                 ip = ip + litLen;
@@ -96,11 +94,11 @@ public class Lz4Block {
                         dst[dOff + k] = dst[sOff + k];
                     }
                 } else {
-                    NativeMemory.Copy(outPtr + op, outPtr + mp, matchLen);
+                    Buffer.BlockCopy(dst, dstOffset + mp, dst, dstOffset + op, matchLen);
                 }
                 op = op + matchLen;
             } else if (matchOff == 1) {
-                NativeMemory.Fill(outPtr + op, dst[dstOffset + mp] & 255, matchLen);
+                Buffer.Fill(dst, dstOffset + op, matchLen, dst[dstOffset + mp]);
                 op = op + matchLen;
             } else {
                 int done = 0;
@@ -112,7 +110,7 @@ public class Lz4Block {
                 }
                 while (done < matchLen) {
                     int step = matchLen - done > done ? done : matchLen - done;
-                    NativeMemory.Copy(outPtr + op, outPtr + op - done, step);
+                    Buffer.BlockCopy(dst, dstOffset + op - done, dst, dstOffset + op, step);
                     op = op + step;
                     done = done + step;
                 }
@@ -148,7 +146,7 @@ public class Lz4Block {
 
     static void CopyBytes(byte[] dst, int doff, byte[] src, int soff, int n) {
         if (n <= 0) { return; }
-        NativeMemory.Copy((nint)dst + doff, (nint)src + soff, n);
+        Buffer.BlockCopy(src, soff, dst, doff, n);
     }
 
     // ---- 编码 ----
@@ -188,7 +186,7 @@ public class Lz4Block {
         int hashMask = hashSize - 1;
         int hashShift = 32 - hashLog;
         int[] table = new int[hashSize];
-        NativeMemory.Fill((nint)table, 255, hashSize * 4);
+        Buffer.FillBytes(table, 0, hashSize, (byte)255);
         int op = 0;
         int anchor = 0;
         int ip = 0;
@@ -305,7 +303,7 @@ public class Lz4Block {
                 out2[op + k] = src[anchor + k];
             }
         } else {
-            NativeMemory.Copy((nint)out2 + op, (nint)src + anchor, litLen);
+            Buffer.BlockCopy(src, anchor, out2, op, litLen);
         }
         return op + litLen;
     }
