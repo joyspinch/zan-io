@@ -23,7 +23,7 @@ public class KnownFolders {
 
     // 用户桌面文件夹；Linux 遵循 user-dirs.dirs。
     public static string Desktop() {
-        #if LINUX
+        #if LINUX && !ANDROID && !OHOS
         return KnownFolders.XdgUserDirectory("XDG_DESKTOP_DIR", "Desktop");
         #else
         return KnownFolders.HomeChild("Desktop");
@@ -32,7 +32,7 @@ public class KnownFolders {
 
     // 用户文档文件夹；Linux 遵循 user-dirs.dirs。
     public static string Documents() {
-        #if LINUX
+        #if LINUX && !ANDROID && !OHOS
         return KnownFolders.XdgUserDirectory("XDG_DOCUMENTS_DIR", "Documents");
         #else
         return KnownFolders.HomeChild("Documents");
@@ -41,7 +41,7 @@ public class KnownFolders {
 
     // 用户下载文件夹；Linux 遵循 user-dirs.dirs。
     public static string Downloads() {
-        #if LINUX
+        #if LINUX && !ANDROID && !OHOS
         return KnownFolders.XdgUserDirectory("XDG_DOWNLOAD_DIR", "Downloads");
         #else
         return KnownFolders.HomeChild("Downloads");
@@ -87,7 +87,7 @@ public class KnownFolders {
     }
     #endif
 
-    #if LINUX
+    #if LINUX && !ANDROID && !OHOS
     private static string XdgUserDirectory(string variable, string fallback) {
         string home = KnownFolders.Home();
         string config = KnownFolders.AppData();
@@ -185,7 +185,7 @@ public class KnownFolders {
         return baseDir != "" ? Path.Combine(baseDir, "Cache") : "";
         #elif MACOS
         return KnownFolders.HomeChild("Library/Caches");
-        #elif LINUX
+        #elif LINUX && !ANDROID && !OHOS
         return KnownFolders.XdgBaseDirectory("XDG_CACHE_HOME", ".cache");
         #else
         return Path.Combine(KnownFolders.FilesDir(), "cache");
