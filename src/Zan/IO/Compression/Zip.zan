@@ -339,8 +339,19 @@ public class Zip {
         if (zipPath == null || zipPath.Length == 0 || destDir == null || destDir.Length == 0) {
             return 0 - 1;
         }
-        byte[] zip = File.ReadAllBytes(zipPath);
-        if (zip == null || zip.Length == 0) { return 0 - 1; }
+        long maxTotalBytes = 536870912L; // 512 MiB 归档与累计解压预算，防御大文件 OOM 与多条目压缩炸弹
+        byte[] zip = null;
+        try {
+            if (File.zan_embed_has(zipPath) == 0) {
+                if (!File.Exists(zipPath)) { return 0 - 1; }
+                long sz = File.GetSize64(zipPath);
+                if (sz <= 0L || sz > maxTotalBytes) { return 0 - 1; }
+            }
+            zip = File.ReadAllBytes(zipPath);
+        } catch (Exception) {
+            return 0 - 1;
+        }
+        if (zip == null || zip.Length == 0 || (long)zip.Length > maxTotalBytes) { return 0 - 1; }
         List<ZipEntry> entries = Zip.Read(zip);
         if (entries == null || entries.Count > 65535) { return 0 - 1; }
         string root = destDir;
@@ -348,7 +359,6 @@ public class Zip {
         Directory.CreateDirectoryRecursive(root);
         int count = 0;
         long totalExtracted = 0L;
-        long maxTotalBytes = 536870912L; // 512 MiB 累计解压预算，防御多条目压缩炸弹
         for (int i = 0; i < entries.Count; i = i + 1) {
             ZipEntry e = entries[i];
             if (!Tar.SafeName(e.name)) { return 0 - 1; }

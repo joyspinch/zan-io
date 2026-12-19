@@ -32,8 +32,20 @@ public class Zstd {
             && src[2] == ZstdFrame.MAGIC[2] && src[3] == ZstdFrame.MAGIC[3];
     }
 
+    // 单文件最大读取上限（256 MiB），避免不受控大文件一次性加载导致 OOM。
+    public const long MaxFileBytes = 268435456L;
+
     // 从文件解压。
     public static byte[] DecompressFile(string path) {
+        if (path == null || path.Length == 0) {
+            throw new IOException("Zstd.DecompressFile: path is empty");
+        }
+        if (File.zan_embed_has(path) == 0) {
+            long sz = File.GetSize64(path);
+            if (sz > Zstd.MaxFileBytes) {
+                throw new IOException("Zstd.DecompressFile: file exceeds 256 MiB limit");
+            }
+        }
         byte[] raw = File.ReadAllBytes(path);
         return ZstdFrame.Decode(raw);
     }
