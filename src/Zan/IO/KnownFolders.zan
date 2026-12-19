@@ -13,11 +13,11 @@ public class KnownFolders {
     // 用户主目录（Windows：%USERPROFILE%；POSIX：$HOME）。
     public static string Home() {
         #if WINDOWS
-        string p = Interop.EnvVar("USERPROFILE");
+        string p = Environment.GetEnvironmentVariable("USERPROFILE");
         if (p != "") { return p; }
-        return Interop.EnvVar("HOMEDRIVE") + Interop.EnvVar("HOMEPATH");
+        return Environment.GetEnvironmentVariable("HOMEDRIVE") + Environment.GetEnvironmentVariable("HOMEPATH");
         #else
-        return Interop.EnvVar("HOME");
+        return Environment.GetEnvironmentVariable("HOME");
         #endif
     }
 
@@ -52,7 +52,7 @@ public class KnownFolders {
     // 或 ~/.config；macOS：~/Library/Application Support，无漫游/本地之分）。
     public static string AppData() {
         #if WINDOWS
-        return Interop.EnvVar("APPDATA");
+        return Environment.GetEnvironmentVariable("APPDATA");
         #elif MACOS
         return KnownFolders.HomeChild("Library/Application Support");
         #else
@@ -64,7 +64,7 @@ public class KnownFolders {
     // 或 ~/.local/share；macOS：~/Library/Application Support）。
     public static string LocalAppData() {
         #if WINDOWS
-        return Interop.EnvVar("LOCALAPPDATA");
+        return Environment.GetEnvironmentVariable("LOCALAPPDATA");
         #elif MACOS
         return KnownFolders.HomeChild("Library/Application Support");
         #else
@@ -80,7 +80,7 @@ public class KnownFolders {
 
     #if !WINDOWS && !MACOS
     private static string XdgBaseDirectory(string variable, string fallback) {
-        string path = Interop.EnvVar(variable);
+        string path = Environment.GetEnvironmentVariable(variable);
         // XDG 要求绝对路径；相对环境值无效，不能随工作目录漂移。
         if (path.StartsWith("/")) { return path; }
         return KnownFolders.HomeChild(fallback);
@@ -155,10 +155,10 @@ public class KnownFolders {
     // 系统临时目录（Windows：%TEMP%/%TMP%；
     // POSIX：$TMPDIR 或 /tmp）。
     public static string Temp() {
-        string t = Interop.EnvVar("TEMP");
-        if (t == "") { t = Interop.EnvVar("TMP"); }
+        string t = Environment.GetEnvironmentVariable("TEMP");
+        if (t == "") { t = Environment.GetEnvironmentVariable("TMP"); }
         #if !WINDOWS
-        if (t == "") { t = Interop.EnvVar("TMPDIR"); }
+        if (t == "") { t = Environment.GetEnvironmentVariable("TMPDIR"); }
         if (t == "") { t = "/tmp"; }
         #endif
         return t;
@@ -167,7 +167,7 @@ public class KnownFolders {
     // 应用私有数据持久化目录（沙箱目录）
     // 移动端优先获取沙箱环境注入路径，桌面端映射到 LocalAppData
     public static string FilesDir() {
-        string p = Interop.EnvVar("ZAN_FILES_DIR");
+        string p = Environment.GetEnvironmentVariable("ZAN_FILES_DIR");
         if (p != "") { return p; }
         #if ANDROID || OHOS || IOS
         return "/data/local/tmp";
@@ -178,7 +178,7 @@ public class KnownFolders {
 
     // 应用私有缓存目录（系统在存储紧张时可清理）
     public static string CacheDir() {
-        string p = Interop.EnvVar("ZAN_CACHE_DIR");
+        string p = Environment.GetEnvironmentVariable("ZAN_CACHE_DIR");
         if (p != "") { return p; }
         #if WINDOWS
         string baseDir = KnownFolders.LocalAppData();
@@ -194,22 +194,22 @@ public class KnownFolders {
 
     // 当前用户名（Windows：%USERNAME%；POSIX：$USER 或 $LOGNAME）。
     public static string UserName() {
-        string u = Interop.EnvVar("USERNAME");
-        if (u == "") { u = Interop.EnvVar("USER"); }
-        if (u == "") { u = Interop.EnvVar("LOGNAME"); }
+        string u = Environment.GetEnvironmentVariable("USERNAME");
+        if (u == "") { u = Environment.GetEnvironmentVariable("USER"); }
+        if (u == "") { u = Environment.GetEnvironmentVariable("LOGNAME"); }
         return u;
     }
 
     // 计算机名（Windows：%COMPUTERNAME%；POSIX：$HOSTNAME）。
     public static string ComputerName() {
-        string n = Interop.EnvVar("COMPUTERNAME");
-        if (n == "") { n = Interop.EnvVar("HOSTNAME"); }
+        string n = Environment.GetEnvironmentVariable("COMPUTERNAME");
+        if (n == "") { n = Environment.GetEnvironmentVariable("HOSTNAME"); }
         return n;
     }
 
     // 读取环境变量；未设置时返回“”。
     public static string GetEnv(string name) {
-        return Interop.EnvVar(name);
+        return Environment.GetEnvironmentVariable(name);
     }
 
     // 为当前进程（及其子进程）设置环境变量。
