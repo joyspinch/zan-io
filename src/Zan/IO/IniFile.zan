@@ -76,8 +76,15 @@ public class IniFile {
 
     // 读取并解析 `path` 处的文件。文件不存在时返回
     // 空的 INI。
+    public const long MaxFileBytes = 16777216L;
+
     public static IniFile Load(string path) {
-        if (!File.Exists(path)) { return new IniFile(); }
+        if (path == null || path == "" || !File.Exists(path)) { return new IniFile(); }
+        long sz = -1L;
+        try { sz = File.GetSize64(path); } catch (Exception _ex) { return new IniFile(); }
+        if (sz < 0L || sz > IniFile.MaxFileBytes) {
+            throw new IOException("INI file exceeds size limit: " + path);
+        }
         return IniFile.Parse(File.ReadAllText(path));
     }
 

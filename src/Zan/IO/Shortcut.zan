@@ -212,6 +212,8 @@ public class Shortcut {
     // 解析 .lnk（Linux 上为 .desktop）文件，返回各字段。
     // 文件不存在或解析失败时返回全空字段，不抛异常。
     // 快捷方式未定义的字段返回空值（iconIndex 为 0）。
+    private const long MaxDesktopFileBytes = 1048576L;
+
     public static ShortcutInfo Read(string lnkPath) {
         ShortcutInfo info = new ShortcutInfo();
         #if WINDOWS
@@ -234,6 +236,7 @@ public class Shortcut {
         Com.Release(persist);
         Com.Release(shell);
         #elif LINUX || MACOS
+        if (lnkPath == null || lnkPath == "") { return info; }
         if (!File.Exists(lnkPath)) {
             string sym = File.ReadSymbolicLink(lnkPath);
             if (sym.Length > 0) {
@@ -242,14 +245,20 @@ public class Shortcut {
             return info;
         }
         if (lnkPath.EndsWith(".desktop")) {
-            string text = File.ReadAllText(lnkPath);
-            string exec = Shortcut.EntryValue(text, "Exec");
-            info.target = Shortcut.ExecTarget(exec);
-            info.arguments = Shortcut.ExecArguments(exec);
-            info.workingDir = Shortcut.EntryValue(text, "Path");
-            info.description = Shortcut.EntryValue(text, "Comment");
-            info.iconPath = Shortcut.EntryValue(text, "Icon");
-            info.iconIndex = 0;
+            try {
+                long sz = File.GetSize64(lnkPath);
+                if (sz < 0L || sz > Shortcut.MaxDesktopFileBytes) { return info; }
+                string text = File.ReadAllText(lnkPath);
+                string exec = Shortcut.EntryValue(text, "Exec");
+                info.target = Shortcut.ExecTarget(exec);
+                info.arguments = Shortcut.ExecArguments(exec);
+                info.workingDir = Shortcut.EntryValue(text, "Path");
+                info.description = Shortcut.EntryValue(text, "Comment");
+                info.iconPath = Shortcut.EntryValue(text, "Icon");
+                info.iconIndex = 0;
+            } catch (Exception _ex) {
+                // 读取或解析 Desktop Entry 失败时返回默认空配置 info
+            }
             return info;
         }
         // 尝试 readlink 读符号链接
@@ -260,6 +269,8 @@ public class Shortcut {
         }
         // 尝试按 Desktop Entry 格式读取
         try {
+            long sz = File.GetSize64(lnkPath);
+            if (sz < 0L || sz > Shortcut.MaxDesktopFileBytes) { return info; }
             string text = File.ReadAllText(lnkPath);
             if (text.IndexOf("[Desktop Entry]") >= 0) {
                 string exec = Shortcut.EntryValue(text, "Exec");
