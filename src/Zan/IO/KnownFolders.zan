@@ -202,10 +202,11 @@ public class KnownFolders {
         return u;
     }
 
-    // 计算机名（Windows：%COMPUTERNAME%；POSIX：$HOSTNAME）。
+    // 计算机名（Windows：%COMPUTERNAME%；POSIX：$HOSTNAME，缺失时回退 gethostname / Environment.MachineName）。
     public static string ComputerName() {
         string n = Environment.GetEnvironmentVariable("COMPUTERNAME");
         if (n == "") { n = Environment.GetEnvironmentVariable("HOSTNAME"); }
+        if (n == "") { n = Environment.MachineName; }
         return n;
     }
 
