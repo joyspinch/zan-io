@@ -95,6 +95,8 @@ public class KnownFolders {
         if (config.StartsWith("/")) {
             string file = Path.Combine(config, "user-dirs.dirs");
             try {
+                long xdgSize = File.GetSize64(file);
+                if (xdgSize < 0L || xdgSize > 65536L) { return KnownFolders.HomeChild(fallback); }
                 List<string> lines = File.ReadAllLines(file);
                 for (int i = 0; i < lines.Count; i = i + 1) {
                     string line = lines[i].Trim();
