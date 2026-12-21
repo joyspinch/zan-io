@@ -231,3 +231,5 @@ public class DirectoryWatcher {
     // 变化回调（在轮询线程上执行）。
     static FileChangeFn cb;
 }
+
+public delegate void FileChangeFn(string name, int change);
