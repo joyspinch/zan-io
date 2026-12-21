@@ -22,25 +22,46 @@ public class Zip {
     // 压缩级别 1-9（0 = 存储）。返回的字节为完整
     // 归档：本地头 + 数据、中央目录、EOCD。
     public static byte[] Create(List<ZipEntry> entries, int level) {
-        // 第一步：压缩全部数据并缓存结果，消除二次压缩计算与多余内存遍历。
-        List<byte[]> compressedChunks = new List<byte[]>();
+        int count = entries.Count;
+        if (count > 65535) {
+            throw new IOException("Zip.Create: entry count exceeds 16-bit ZIP limit");
+        }
+        // 第一步：共享单一连续压缩流 + 复用 LZ77 head/prev 工作区，消除多条目归档的数百次中间数组分配与二次 Trim 拷贝。
+        long estCompCap = 0L;
+        if (level > 0) {
+            for (int k = 0; k < count; k = k + 1) {
+                ZipEntry ek = entries[k];
+                if (!ek.isDirectory && ek.data != null && ek.data.Length >= 64 && !(ek.precompressed != null && ek.precompressedLevel == level)) {
+                    estCompCap = estCompCap + (long)(ek.data.Length >> 1) + 96L;
+                }
+            }
+        }
+        if (estCompCap > 67108864L) { estCompCap = 67108864L; }
+        byte[] compStream = estCompCap > 0L ? new byte[(int)estCompCap] : null;
+        int compStreamPos = 0;
+        int[] compOffs = new int[count];
+        int[] headScratch = null;
+        int[] prevScratch = null;
+        int headEpoch = 0;
         int i = 0;
-        for (; i < entries.Count; i = i + 1) {
+        for (; i < count; i = i + 1) {
             ZipEntry e = entries[i];
-            byte[] comp = null;
+            compOffs[i] = -1;
             if (!e.isDirectory && e.data != null) {
                 e.uncompressedSize = e.data.Length;
                 if (e.precompressed != null && e.precompressedLevel == level && level > 0 && e.data.Length >= 64) {
                     e.crc32 = e.precompressedCrc;
                     e.method = Zip.MethodDeflate;
-                    comp = e.precompressed;
-                    e.compressedSize = comp.Length;
+                    e.compressedSize = e.precompressed.Length;
                 } else {
                     e.crc32 = Crc32.Compute(e.data, 0, e.data.Length, 0);
                     if (level > 0 && e.data.Length >= 64) {
                         e.method = Zip.MethodDeflate;
-                        comp = Deflate.Deflate(e.data, level);
-                        e.compressedSize = comp.Length;
+                        int cOff = compStreamPos;
+                        int cLen = Deflate.FixedCompressInto(e.data, level, ref compStream, cOff, ref headScratch, ref prevScratch, ref headEpoch);
+                        compOffs[i] = cOff;
+                        compStreamPos = cOff + cLen;
+                        e.compressedSize = cLen;
                     } else {
                         e.method = Zip.MethodStored;
                         e.compressedSize = e.data.Length;
@@ -51,12 +72,10 @@ public class Zip {
                 e.compressedSize = 0;
                 e.uncompressedSize = 0;
             }
-            compressedChunks.Add(comp);
         }
+        headScratch = null;
+        prevScratch = null;
         // 第二步：计算总大小（用 64 位累加防 32 位溢出，同时守住 16 位条目数与文件名上限）。
-        if (entries.Count > 65535) {
-            throw new IOException("Zip.Create: entry count exceeds 16-bit ZIP limit");
-        }
         long total64 = 0L;
         i = 0;
         while (i < entries.Count) {
@@ -111,9 +130,11 @@ public class Zip {
             }
             if (e.compressedSize > 0 && e.data != null) {
                 if (e.method == Zip.MethodDeflate) {
-                    byte[] comp = compressedChunks[i];
-                    if (comp != null && comp.Length > 0) {
-                        Buffer.BlockCopy(comp, 0, out2, pos, comp.Length);
+                    int cOff = compOffs[i];
+                    if (cOff >= 0) {
+                        Buffer.BlockCopy(compStream, cOff, out2, pos, e.compressedSize);
+                    } else if (e.precompressed != null && e.precompressed.Length > 0) {
+                        Buffer.BlockCopy(e.precompressed, 0, out2, pos, e.precompressed.Length);
                     }
                 } else {
                     Buffer.BlockCopy(e.data, 0, out2, pos, e.data.Length);
@@ -214,7 +235,7 @@ public class Zip {
     internal static List<ZipEntry> ParseDirectory(byte[] zip, int cdPos, int cdSize, int entryCount) {
         long cdEnd = (long)cdPos + (long)cdSize;
         if (cdPos < 0 || cdSize < 0 || cdEnd > (long)zip.Length) { return null; }
-        List<ZipEntry> entries = new List<ZipEntry>();
+        List<ZipEntry> entries = new List<ZipEntry>(entryCount <= 4096 ? entryCount : 4096);
         int p = cdPos;
         for (int i = 0; i < entryCount; i = i + 1) {
             if ((long)p + 46L > cdEnd) { return null; }
@@ -311,8 +332,8 @@ public class Zip {
             // 压缩比也不能过高（usize 来自归档头部，不可信）。
             if (usize > 268435456) { return null; }
             if ((long)usize > (long)csize * 4096 + 1048576) { return null; }
-            // Inflate 的 0 表示默认限额。空条目用最小正限额，末尾仍校验长度和 CRC。
-            content = Deflate.Inflate(zip, (int)dataPos, csize, usize == 0 ? 1 : usize);
+            // Inflate 的 0 表示默认限额。空条目用最小正限额，按校验过的 usize 安全预分配消除阶梯扩容与 Trim 拷贝。
+            content = Deflate.InflateExpected(zip, (int)dataPos, csize, usize == 0 ? 1 : usize, usize);
         } else if (method == Zip.MethodStored) {
             if (csize != usize) { return null; }
             content = new byte[csize];

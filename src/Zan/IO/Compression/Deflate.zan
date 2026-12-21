@@ -227,16 +227,24 @@ public class Deflate {
     static int[] DistBase = new int[] {
         1,2,3,4,5,7,9,13, 17,25,33,49,65,97,129,193, 257,385,513,769,1025,1537,2049,3073, 4097,6145,8193,12289,16385,24577
     };
+    // 动态 Huffman 码长字母表顺序（RFC 1951 §3.2.7）。
+    static int[] CodeLenOrder = new int[] {
+        16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15
+    };
 
     // 根据码长数组构建规范 Huffman 解码表。
     // `lengths` 保存每个符号的位长；`n` 为符号总数。
     // 成功返回 0，码集无效时返回 -1。
     private static int BuildHuffman(int[] count, int[] symbol, int[] lengths, int n) {
+        return Deflate.BuildHuffmanAt(count, symbol, lengths, 0, n);
+    }
+
+    private static int BuildHuffmanAt(int[] count, int[] symbol, int[] lengths, int offset, int n) {
         int i = 0;
         for (; i < 16; i = i + 1) { count[i] = 0; }
         i = 0;
         while (i < n) {
-            int l = lengths[i];
+            int l = lengths[offset + i];
             if (l > 15) { return -1; }
             if (l > 0) { count[l] = count[l] + 1; }
             i = i + 1;
@@ -260,9 +268,10 @@ public class Deflate {
         }
         i = 0;
         while (i < n) {
-            if (lengths[i] > 0) {
-                symbol[offs[lengths[i]]] = i;
-                offs[lengths[i]] = offs[lengths[i]] + 1;
+            int li = lengths[offset + i];
+            if (li > 0) {
+                symbol[offs[li]] = i;
+                offs[li] = offs[li] + 1;
             }
             i = i + 1;
         }
@@ -303,20 +312,37 @@ public class Deflate {
         if (src == null || offset < 0 || len < 0 || offset > src.Length || len > src.Length - offset) { return null; }
         if (maxOut <= 0) { maxOut = 268435456; }
         if (maxOut > 268435456) { maxOut = 268435456; }  // 硬性上限，防压缩炸弹
-        return Deflate.InflateCore(src, offset, len, maxOut, ref consumed, null);
+        return Deflate.InflateCore(src, offset, len, maxOut, 0, ref consumed, null);
+    }
+
+    internal static byte[] InflateExpected(byte[] src, int offset, int len, int maxOut, int expectedOut) {
+        if (src == null || offset < 0 || len < 0 || offset > src.Length || len > src.Length - offset) { return null; }
+        if (maxOut <= 0) { maxOut = 268435456; }
+        if (maxOut > 268435456) { maxOut = 268435456; }
+        int consumed = 0;
+        return Deflate.InflateCore(src, offset, len, maxOut, expectedOut, ref consumed, null);
     }
 
     internal static bool InflateStream(ZipReadState state, int size, int limit) {
         int consumed = 0;
         state.remaining = size;
         byte[] input = new byte[196608];
-        return Deflate.InflateCore(input, 0, 0, limit, ref consumed, state) != null && consumed == size;
+        return Deflate.InflateCore(input, 0, 0, limit, 0, ref consumed, state) != null && consumed == size;
     }
 
     private static byte[] InflateCore(byte[] src, int offset, int len, int maxOut,
-                                  ref int consumed, ZipReadState state) {
+                                  int expectedOut, ref int consumed, ZipReadState state) {
         int initialCapacity = maxOut < 4096 ? maxOut : 4096;
-        if (state != null) { initialCapacity = 196608; }
+        if (state != null) {
+            initialCapacity = 196608;
+        } else if (expectedOut > 0) {
+            long safeCap = (long)len * 32L + 65536L;
+            if ((long)expectedOut <= safeCap && expectedOut <= maxOut) {
+                initialCapacity = expectedOut;
+            } else if (safeCap < (long)maxOut && safeCap > (long)initialCapacity) {
+                initialCapacity = (int)safeCap;
+            }
+        }
         byte[] out2 = new byte[initialCapacity];
         int outLen = 0;
         int pos = offset;
@@ -330,6 +356,10 @@ public class Deflate {
         int[] dynDistCount = null;
         int[] dynDistSymbol = null;
         int[] dynDistFast = null;
+        int[] dynClLen = null;
+        int[] dynClCount = null;
+        int[] dynClSymbol = null;
+        int[] dynLens = null;
 
         int[] lenBase = Deflate.LengthBase;
         int[] lenExtra = Deflate.LengthExtra;
@@ -395,9 +425,14 @@ public class Deflate {
                         dynDistCount = new int[16];
                         dynDistSymbol = new int[32];
                         dynDistFast = new int[512];
+                        dynClLen = new int[19];
+                        dynClCount = new int[16];
+                        dynClSymbol = new int[19];
+                        dynLens = new int[320];
                     }
                     int r = Deflate.DynamicTables(dynLitCount, dynLitSymbol, dynDistCount,
-                        dynDistSymbol, src, end, ref pos, ref bitBuf, ref bitCnt);
+                        dynDistSymbol, dynClLen, dynClCount, dynClSymbol, dynLens,
+                        src, end, ref pos, ref bitBuf, ref bitCnt);
                     if (r != 0) { return null; }
                     Deflate.BuildFastTable(dynLitCount, dynLitSymbol, dynLitFast);
                     Deflate.BuildFastTable(dynDistCount, dynDistSymbol, dynDistFast);
@@ -414,11 +449,21 @@ public class Deflate {
                         if (end - pos < 16 && !state.Refill(src, ref pos, ref end)) { return null; }
                         if (outLen >= 131072 && !state.Drain(out2, ref outLen, ref maxOut)) { return null; }
                     }
-                    if (bitCnt < 15 && pos < end) {
-                        while (bitCnt <= 56 && pos < end) {
-                            bitBuf = bitBuf | ((ulong)(src[pos] & 255) << bitCnt);
-                            bitCnt = bitCnt + 8;
-                            pos = pos + 1;
+                    if (bitCnt <= 32) {
+                        if (pos + 4 <= end) {
+                            ulong w4 = (ulong)(src[pos] & 255)
+                                | ((ulong)(src[pos + 1] & 255) << 8)
+                                | ((ulong)(src[pos + 2] & 255) << 16)
+                                | ((ulong)(src[pos + 3] & 255) << 24);
+                            bitBuf = bitBuf | (w4 << bitCnt);
+                            bitCnt = bitCnt + 32;
+                            pos = pos + 4;
+                        } else if (bitCnt < 15 && pos < end) {
+                            while (bitCnt <= 56 && pos < end) {
+                                bitBuf = bitBuf | ((ulong)(src[pos] & 255) << bitCnt);
+                                bitCnt = bitCnt + 8;
+                                pos = pos + 1;
+                            }
                         }
                     }
                     int entry = litFast[(int)(bitBuf & 511UL)];
@@ -539,7 +584,8 @@ public class Deflate {
 
     // 为当前块构建动态 Huffman 表。成功返回 0，码集无效返回 -1。
     private static int DynamicTables(int[] litCount, int[] litSymbol, int[] distCount,
-                             int[] distSymbol, byte[] src, int end,
+                             int[] distSymbol, int[] clLen, int[] clCount, int[] clSymbol, int[] lens,
+                             byte[] src, int end,
                              ref int pos, ref ulong bitBuf, ref int bitCnt) {
         int hlit = Deflate.ReadBits64(src, end, ref pos, ref bitBuf, ref bitCnt, 5);
         int hdist = Deflate.ReadBits64(src, end, ref pos, ref bitBuf, ref bitCnt, 5);
@@ -549,24 +595,19 @@ public class Deflate {
         hdist = hdist + 1;
         hclen = hclen + 4;
         if (hlit > 286 || hdist > 30) { return -1; }
-        // 码长字母表顺序（RFC 1951 §3.2.7）。
-        int[] clOrder = new int[] { 16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15 };
-        int[] clLen = new int[19];
+        int[] clOrder = Deflate.CodeLenOrder;
+        Array.Clear(clLen, 0, 19);
         for (int i = 0; i < hclen; i = i + 1) {
             int v = Deflate.ReadBits64(src, end, ref pos, ref bitBuf, ref bitCnt, 3);
             if (v < 0) { return -1; }
             clLen[clOrder[i]] = v;
         }
-        int[] clCount = new int[16];
-        int[] clSymbol = new int[19];
-        if (Deflate.BuildHuffman(clCount, clSymbol, clLen, 19) != 0) {
+        if (Deflate.BuildHuffmanAt(clCount, clSymbol, clLen, 0, 19) != 0) {
             return -1;
         }
-        // 读取字面量/长度与距离的码长（通过码长字母表
-        // 进行游程编码）。
-        int[] lens = new int[hlit + hdist];
+        int totalCodes = hlit + hdist;
         int n = 0;
-        while (n < hlit + hdist) {
+        while (n < totalCodes) {
             int sym = Deflate.DecodeSymbolSlow(clCount, clSymbol, src, end,
                 ref pos, ref bitBuf, ref bitCnt);
             if (sym < 0 || sym > 18) { return -1; }
@@ -579,7 +620,7 @@ public class Deflate {
                 int ex = Deflate.ReadBits64(src, end, ref pos, ref bitBuf, ref bitCnt, 2);
                 if (ex < 0) { return -1; }
                 int rep = 3 + ex;
-                while (rep > 0 && n < hlit + hdist) {
+                while (rep > 0 && n < totalCodes) {
                     lens[n] = prev;
                     n = n + 1;
                     rep = rep - 1;
@@ -588,7 +629,7 @@ public class Deflate {
                 int ex = Deflate.ReadBits64(src, end, ref pos, ref bitBuf, ref bitCnt, 3);
                 if (ex < 0) { return -1; }
                 int rep = 3 + ex;
-                while (rep > 0 && n < hlit + hdist) {
+                while (rep > 0 && n < totalCodes) {
                     lens[n] = 0;
                     n = n + 1;
                     rep = rep - 1;
@@ -597,25 +638,17 @@ public class Deflate {
                 int ex = Deflate.ReadBits64(src, end, ref pos, ref bitBuf, ref bitCnt, 7);
                 if (ex < 0) { return -1; }
                 int rep = 11 + ex;
-                while (rep > 0 && n < hlit + hdist) {
+                while (rep > 0 && n < totalCodes) {
                     lens[n] = 0;
                     n = n + 1;
                     rep = rep - 1;
                 }
             }
         }
-        int[] litLen = new int[hlit];
-        int[] distLen = new int[hdist];
-        for (int j = 0; j < hlit; j = j + 1) {
-            litLen[j] = lens[j];
-        }
-        for (int j = 0; j < hdist; j = j + 1) {
-            distLen[j] = lens[hlit + j];
-        }
-        if (Deflate.BuildHuffman(litCount, litSymbol, litLen, hlit) != 0) {
+        if (Deflate.BuildHuffmanAt(litCount, litSymbol, lens, 0, hlit) != 0) {
             return -1;
         }
-        if (Deflate.BuildHuffman(distCount, distSymbol, distLen, hdist) != 0) {
+        if (Deflate.BuildHuffmanAt(distCount, distSymbol, lens, hlit, hdist) != 0) {
             return -1;
         }
         return 0;
@@ -626,7 +659,7 @@ public class Deflate {
     private static byte[] Ensure(byte[] buf, ref int used, int need, int maxOut) {
         if (need < 0 || used + need > maxOut) { return null; }  // 超出上限
         if (used + need <= buf.Length) { return buf; }
-        int cap = buf.Length * 2;
+        int cap = buf.Length < 16 ? 16 : buf.Length * 2;
         while (cap < used + need) { cap = cap * 2; }
         if (cap > maxOut) { cap = maxOut; }
         byte[] bigger = new byte[cap];
@@ -696,6 +729,32 @@ public class Deflate {
         return Deflate.Trim(out2, bytes);
     }
 
+    // 直接将固定 Huffman 压缩块写入共享字节流 dst[dstOffset..] 并复用 head/prev 哈希工作区，输出字节与 FixedCompress 100% 逐位一致。
+    internal static int FixedCompressInto(byte[] src, int level, ref byte[] dst, int dstOffset,
+                                  ref int[] headScratch, ref int[] prevScratch, ref int headEpoch) {
+        int n = src.Length;
+        long outCap = (long)n + (long)(n / 2) + 64L;
+        if (outCap > 2147483647L || (long)dstOffset + outCap > 2147483647L) {
+            throw new ArgumentOutOfRangeException("src");
+        }
+        int needed = dstOffset + (int)outCap;
+        if (dst == null || dst.Length < needed) {
+            long grow = dst == null ? (long)needed : (long)dst.Length * 2L;
+            if (grow < (long)needed) { grow = (long)needed; }
+            if (grow > 2147483647L) { grow = (long)needed; }
+            byte[] bigger = new byte[(int)grow];
+            if (dst != null && dstOffset > 0) {
+                Buffer.BlockCopy(dst, 0, bigger, 0, dstOffset);
+            }
+            dst = bigger;
+        }
+        dst[dstOffset] = 3; // BFINAL=1 (bit 0), BTYPE=01 (bits 1..2)
+        int startBitPos = dstOffset << 3;
+        int endBitPos = Deflate.BlockIntoReuse(src, n, Deflate.ChainLength(level),
+            dst, startBitPos + 3, ref headScratch, ref prevScratch, ref headEpoch);
+        return ((endBitPos - startBitPos) + 7) >> 3;
+    }
+
     // 压缩级别对应的哈希链最大匹配长度（级别越高链越长）。
     public static int ChainLength(int level) {
         if (level >= 9) { return 1024; }
@@ -707,10 +766,18 @@ public class Deflate {
 
     // 固定 Huffman 块体：LZ77 哈希链匹配 + 块结束符。从
     // `bitPos` 起按位续写（调用方已写好块头），返回结束时的
-    // 位位置。head/prev 每次调用新建，因此匹配从不跨块——
+    // 位位置。head/prev 每次调用独立清零，因此匹配从不跨块——
     // 分块压缩（<see cref="DeflateChunker"/>）正依赖这一点。
     public static int BlockInto(byte[] src, int n, int maxChain, byte[] out2,
                          int bitPos) {
+        int[] h = null;
+        int[] p = null;
+        int ep = 0;
+        return Deflate.BlockIntoReuse(src, n, maxChain, out2, bitPos, ref h, ref p, ref ep);
+    }
+
+    private static int BlockIntoReuse(byte[] src, int n, int maxChain, byte[] out2,
+                         int bitPos, ref int[] headScratch, ref int[] prevScratch, ref int headEpoch) {
         Deflate.EnsureEncodeTables();
         int[] litBits = Deflate.encLitBits;
         int[] litLen = Deflate.encLitLen;
@@ -722,16 +789,34 @@ public class Deflate {
         int[] distBase = Deflate.DistBase;
         int[] distExtra = Deflate.DistExtra;
 
-        // 自适应哈希表尺寸：小块用 12/14 位免除每次 256 KiB 清零开销，乘法散列大幅降冲突。
         int hashBits = 16;
         if (n <= 4096) { hashBits = 12; }
         else if (n <= 16384) { hashBits = 14; }
         int hashSize = 1 << hashBits;
         int hashMask = hashSize - 1;
         int hashShift = 32 - hashBits;
-        int[] head = new int[hashSize];
-        // 滑动窗口上限 32768：超过窗口的历史链节点必在 dist > 32768 时截断，prev 只需最多 32768 项。
-        int[] prev = new int[n > 32768 ? 32768 : n];
+        int[] head;
+        if (headScratch != null && headScratch.Length >= hashSize) {
+            head = headScratch;
+            if (headEpoch < 0 || (long)headEpoch + (long)n + 16L > 2000000000L) {
+                Array.Clear(head, 0, head.Length);
+                headEpoch = 0;
+            }
+        } else {
+            head = new int[hashSize];
+            headScratch = head;
+            headEpoch = 0;
+        }
+        int epochBase = headEpoch;
+        headEpoch = epochBase + n + 8;
+        int needPrev = n > 32768 ? 32768 : n;
+        int[] prev;
+        if (prevScratch != null && prevScratch.Length >= needPrev) {
+            prev = prevScratch;
+        } else {
+            prev = new int[needPrev];
+            prevScratch = prev;
+        }
 
         int outPos = bitPos >> 3;
         int bitCnt = bitPos & 7;
@@ -741,7 +826,6 @@ public class Deflate {
         while (pos < n) {
             int match = 0;
             int matchLen = 2;
-            // 在 pos 处查找最长匹配（3 字节 Knuth 乘法散列），一次计算同时用于查找和插入。
             if (pos + 2 < n) {
                 int b0 = src[pos] & 255;
                 int b1 = src[pos + 1] & 255;
@@ -749,9 +833,9 @@ public class Deflate {
                 uint key3 = (uint)((b0 << 16) | (b1 << 8) | b2);
                 int h;
                 unchecked { h = (int)((key3 * 506832829U) >> hashShift) & hashMask; }
-                int cand = head[h];  // 从 1 开始的位置
+                int cand = head[h] - epochBase;
                 prev[pos & 32767] = cand;
-                head[h] = pos + 1;
+                head[h] = epochBase + pos + 1;
                 byte p0 = (byte)b0;
                 byte p1 = (byte)b1;
                 byte p2 = (byte)b2;
