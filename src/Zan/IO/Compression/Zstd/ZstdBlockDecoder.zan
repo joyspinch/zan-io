@@ -3,7 +3,7 @@ using System;
 namespace Zan.IO.Compression.Zstd;
 
 // zstd 帧内块解码上下文（跨块延续最近三偏移、Huffman 表与 FSE 序列表，新帧重置）。
-public class ZstdBlockDecoder {
+internal class ZstdBlockDecoder {
     // 输出缓冲。
     public ZstdBuffer sink;
     // 本帧输出在缓冲里的起点（偏移不能越过它往回取）。

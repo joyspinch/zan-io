@@ -4,7 +4,7 @@ namespace Zan.IO.Compression.Zstd;
 //
 // 读序：从区间开头往后；每个字节内**低位先读**；先读到的位是结果值的
 // **最低位**。
-public class ZstdFwdBits {
+internal class ZstdFwdBits {
     byte[] data;
     int bytePos;
     int end;

@@ -1,7 +1,7 @@
 namespace Zan.IO.Compression.Zstd;
 
 // FSE 表的构建与解码。
-public class ZstdFse {
+internal class ZstdFse {
     // FSE 表描述里能出现的最大精度。
     public static int MAX_TABLE_LOG = 15;
 

@@ -12,7 +12,7 @@ namespace Zan.IO.Compression.Zstd;
 // 反向流还有一条容易踩的规矩：最后一个字节的**最高置位 bit 是结束标记**
 // （end mark），它上面的 0 是填充位，两者都要跳过；所以最后一个字节真正
 // 携带数据的是结束标记**下面**的那些位。
-public class ZstdBits {
+internal class ZstdBits {
     // 返回 floor(log2(v))（v 必须 ≥ 1）。
     public static int HighBit(int v) {
         if (v <= 1) { return 0; }

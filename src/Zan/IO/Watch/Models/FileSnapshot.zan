@@ -5,7 +5,7 @@ using System.Threading;
 namespace Zan.IO.Watch;
 
 // 快照里的一条目记录：名称 + 最后写入时间 + 大小。
-public class FileSnapshot {
+internal class FileSnapshot {
     public string name;
     public long lastWriteTime;
     public long size;

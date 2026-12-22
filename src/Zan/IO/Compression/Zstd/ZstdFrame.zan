@@ -7,7 +7,7 @@ namespace Zan.IO.Compression.Zstd;
 //
 // 一份输入里可以有多个帧（解压结果首尾相接），也可以夹着可跳过帧
 // （元数据，解码时直接跳过）。
-public class ZstdFrame {
+internal class ZstdFrame {
     // zstd 帧魔数（小端 28 B5 2F FD）。
     public static byte[] MAGIC = new byte[] { 0x28, 0xB5, 0x2F, 0xFD };
     // 可跳过帧的魔数区间（小端 50..5F 2A 4D 18）。

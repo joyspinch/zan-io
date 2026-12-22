@@ -5,7 +5,7 @@ namespace Zan.IO.Compression.Zstd;
 // 三种压缩模式（预定义 / RLE / FSE）统一成同一张表：每个 FSE 状态解出
 // 一个 code，code 决定该字段的**基值**与**附加位数**。这样解码循环里不
 // 用区分模式。
-public class ZstdSeqTable {
+internal class ZstdSeqTable {
     // 状态表：状态 -> code / 转移位宽 / 下一状态基值。
     public ZstdFseTable fse;
     // code -> 基值。

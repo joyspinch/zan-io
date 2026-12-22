@@ -1,7 +1,7 @@
 namespace Zan.IO.Compression.Zstd;
 
 // 序列（sequence）相关的常量与码表构建。
-public class ZstdSequences {
+internal class ZstdSequences {
     // 码表种类。
     public static int LL = 0;   // 字面量长度
     public static int OF = 1;   // 偏移

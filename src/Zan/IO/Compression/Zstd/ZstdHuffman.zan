@@ -1,7 +1,7 @@
 namespace Zan.IO.Compression.Zstd;
 
 // Huffman 树的解析与码流解码。
-public class ZstdHuffman {
+internal class ZstdHuffman {
     // 规范允许的最大码长（精度）。
     public static int MAX_TABLE_LOG = 11;
 

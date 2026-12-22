@@ -4,7 +4,7 @@ namespace Zan.IO.Compression.Zstd;
 //
 // 表长是 2 的幂（表长 = 1 << Accuracy_Log）。每个状态（state）解出一个
 // 符号，并给出"下一个状态"的算法：读 nbBits 位，加上基值 newState。
-public class ZstdFseTable {
+internal class ZstdFseTable {
     // 精度（表长 = 1 << tableLog）。
     public int tableLog;
     // 每个状态解出的符号。

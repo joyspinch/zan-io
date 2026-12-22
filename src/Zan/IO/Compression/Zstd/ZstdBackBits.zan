@@ -8,7 +8,7 @@ namespace Zan.IO.Compression.Zstd;
 // 越界读取不抛异常：缺失的位按 0 处理（与参考实现一致——FSE 权重解码
 // 正是靠"多出来的位当作 0"来判定解码结束），但会记下 Overrun 供调用方
 // 检查"码流是否被读干净"。
-public class ZstdBackBits {
+internal class ZstdBackBits {
     byte[] data;
     int start;
     int bytePos; // 下一个待载入的字节下标（从 end-2 递减至 start）
