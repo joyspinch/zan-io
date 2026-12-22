@@ -52,37 +52,48 @@ public class Shortcut {
                               string workingDir, string iconPath, int iconIndex,
                               string description) {
         #if WINDOWS
+        if (lnkPath == null || lnkPath.Length == 0 || target == null || target.Length == 0) { return false; }
         Shortcut.InitCom();
         nint shell = Com.Create(Shortcut.ClsidShellLink(), Shortcut.IidShellLinkW());
         if (shell == 0) { return false; }
-        nint persist = Com.Query(shell, Shortcut.IidPersistFile());
-        bool ok = false;
-        if (persist != 0) {
-            nint wt = Wide.Of(target);
-            int hr1 = Com.Call1(shell, Shortcut.SlotSetPath(), wt);
-            Wide.Free(wt);
-            nint wa = Wide.Of(arguments);
-            Com.Call1(shell, Shortcut.SlotSetArguments(), wa);
-            Wide.Free(wa);
-            nint wd = Wide.Of(workingDir);
-            Com.Call1(shell, Shortcut.SlotSetWorkingDir(), wd);
-            Wide.Free(wd);
-            nint wdesc = Wide.Of(description);
-            Com.Call1(shell, Shortcut.SlotSetDescription(), wdesc);
-            Wide.Free(wdesc);
-            if (iconPath.Length > 0) {
-                nint wi = Wide.Of(iconPath);
-                Com.Call2(shell, Shortcut.SlotSetIconLocation(), wi, iconIndex);
-                Wide.Free(wi);
+        try {
+            nint persist = Com.Query(shell, Shortcut.IidPersistFile());
+            if (persist == 0) { return false; }
+            try {
+                int hr1 = 0;
+                nint wt = Wide.Of(target);
+                try { hr1 = Com.Call1(shell, Shortcut.SlotSetPath(), wt); }
+                finally { Wide.Free(wt); }
+
+                nint wa = Wide.Of(arguments != null ? arguments : "");
+                try { Com.Call1(shell, Shortcut.SlotSetArguments(), wa); }
+                finally { Wide.Free(wa); }
+
+                nint wd = Wide.Of(workingDir != null ? workingDir : "");
+                try { Com.Call1(shell, Shortcut.SlotSetWorkingDir(), wd); }
+                finally { Wide.Free(wd); }
+
+                nint wdesc = Wide.Of(description != null ? description : "");
+                try { Com.Call1(shell, Shortcut.SlotSetDescription(), wdesc); }
+                finally { Wide.Free(wdesc); }
+
+                if (iconPath != null && iconPath.Length > 0) {
+                    nint wi = Wide.Of(iconPath);
+                    try { Com.Call2(shell, Shortcut.SlotSetIconLocation(), wi, iconIndex); }
+                    finally { Wide.Free(wi); }
+                }
+
+                int hr = 0;
+                nint wpath = Wide.Of(lnkPath);
+                try { hr = Com.Call2(persist, Shortcut.SlotSave(), wpath, 1); }
+                finally { Wide.Free(wpath); }
+                return Com.Ok(hr) && Com.Ok(hr1);
+            } finally {
+                Com.Release(persist);
             }
-            nint wpath = Wide.Of(lnkPath);
-            int hr = Com.Call2(persist, Shortcut.SlotSave(), wpath, 1);
-            Wide.Free(wpath);
-            ok = Com.Ok(hr) && Com.Ok(hr1);
-            Com.Release(persist);
+        } finally {
+            Com.Release(shell);
         }
-        Com.Release(shell);
-        return ok;
         #elif LINUX
         return Shortcut.WriteDesktopEntry(lnkPath, target, arguments,
                                           workingDir, iconPath, description);
@@ -217,24 +228,32 @@ public class Shortcut {
     public static ShortcutInfo Read(string lnkPath) {
         ShortcutInfo info = new ShortcutInfo();
         #if WINDOWS
+        if (lnkPath == null || lnkPath.Length == 0) { return info; }
         Shortcut.InitCom();
         nint shell = Com.Create(Shortcut.ClsidShellLink(), Shortcut.IidShellLinkW());
         if (shell == 0) { return info; }
-        nint persist = Com.Query(shell, Shortcut.IidPersistFile());
-        if (persist == 0) { Com.Release(shell); return info; }
-        nint wpath = Wide.Of(lnkPath);
-        int hr = Com.Call2(persist, Shortcut.SlotLoad(), wpath, 0);  // STGM_READ
-        Wide.Free(wpath);
-        if (Com.Ok(hr)) {
-            info.target = Shortcut.GetPath(shell);
-            info.arguments = Shortcut.GetText(shell, Shortcut.SlotGetArguments());
-            info.workingDir = Shortcut.GetText(shell, Shortcut.SlotGetWorkingDir());
-            info.description = Shortcut.GetText(shell, Shortcut.SlotGetDescription());
-            info.iconPath = Shortcut.GetIconPath(shell);
-            info.iconIndex = Shortcut.GetIconIndex(shell);
+        try {
+            nint persist = Com.Query(shell, Shortcut.IidPersistFile());
+            if (persist == 0) { return info; }
+            try {
+                int hr = 0;
+                nint wpath = Wide.Of(lnkPath);
+                try { hr = Com.Call2(persist, Shortcut.SlotLoad(), wpath, 0); }  // STGM_READ
+                finally { Wide.Free(wpath); }
+                if (Com.Ok(hr)) {
+                    info.target = Shortcut.GetPath(shell);
+                    info.arguments = Shortcut.GetText(shell, Shortcut.SlotGetArguments());
+                    info.workingDir = Shortcut.GetText(shell, Shortcut.SlotGetWorkingDir());
+                    info.description = Shortcut.GetText(shell, Shortcut.SlotGetDescription());
+                    info.iconPath = Shortcut.GetIconPath(shell);
+                    info.iconIndex = Shortcut.GetIconIndex(shell);
+                }
+            } finally {
+                Com.Release(persist);
+            }
+        } finally {
+            Com.Release(shell);
         }
-        Com.Release(persist);
-        Com.Release(shell);
         #elif LINUX || MACOS
         if (lnkPath == null || lnkPath == "") { return info; }
         if (!File.Exists(lnkPath)) {
