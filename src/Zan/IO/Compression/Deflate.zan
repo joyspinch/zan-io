@@ -657,12 +657,14 @@ public class Deflate {
     // 确保输出缓冲区能容纳 used+need 字节：超出 maxOut 返回 null，
     // 否则倍增扩容并拷贝旧内容。
     private static byte[] Ensure(byte[] buf, ref int used, int need, int maxOut) {
-        if (need < 0 || used + need > maxOut) { return null; }  // 超出上限
-        if (used + need <= buf.Length) { return buf; }
-        int cap = buf.Length < 16 ? 16 : buf.Length * 2;
-        while (cap < used + need) { cap = cap * 2; }
-        if (cap > maxOut) { cap = maxOut; }
-        byte[] bigger = new byte[cap];
+        if (need < 0 || used < 0 || maxOut < 0) { return null; }
+        long total = (long)used + (long)need;
+        if (total > (long)maxOut) { return null; }  // 超出上限
+        if (total <= (long)buf.Length) { return buf; }
+        long cap = buf.Length < 16 ? 16L : (long)buf.Length * 2L;
+        while (cap < total) { cap = cap * 2L; }
+        if (cap > (long)maxOut) { cap = (long)maxOut; }
+        byte[] bigger = new byte[(int)cap];
         if (used > 0) {
             Buffer.BlockCopy(buf, 0, bigger, 0, used);
         }
